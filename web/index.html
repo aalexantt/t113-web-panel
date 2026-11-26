@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BingPi-M2 面板</title>
+<style>
+  :root{
+    --bg:#0f1419; --panel:#161b22; --panel2:#1c2430; --line:#2a3441;
+    --fg:#d7dee7; --dim:#7d8b99; --acc:#4aa8ff; --ok:#3fb950;
+    --warn:#d29922; --err:#f85149;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);
+    font:14px/1.5 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;}
+  a{color:var(--acc);text-decoration:none}
+  button{font-family:inherit;font-size:13px;cursor:pointer;
+    background:var(--panel2);color:var(--fg);border:1px solid var(--line);
+    padding:6px 12px;border-radius:6px;transition:.15s}
+  button:hover{border-color:var(--acc);color:#fff}
+  button:disabled{opacity:.4;cursor:not-allowed}
+  button.primary{background:#1f6feb;border-color:#1f6feb;color:#fff}
+  button.danger{color:var(--err);border-color:#5c2426}
+  button.danger:hover{background:#3d1418;border-color:var(--err)}
+  input{font-family:inherit;font-size:13px;background:#0b0f14;color:var(--fg);
+    border:1px solid var(--line);padding:7px 10px;border-radius:6px;outline:none}
+  input:focus{border-color:var(--acc)}
+
+  /* 登录 */
+  #login{display:flex;align-items:center;justify-content:center;min-height:100vh}
+  .login-box{background:var(--panel);border:1px solid var(--line);border-radius:12px;
+    padding:32px;width:320px}
+  .login-box h1{font-size:18px;margin:0 0 4px;font-weight:600}
+  .login-box p{color:var(--dim);font-size:12px;margin:0 0 20px}
+  .login-box input{width:100%;margin-bottom:12px}
+  .login-box button{width:100%}
+
+  /* 主布局 */
+  #app{display:none}
+  header{display:flex;align-items:center;gap:16px;padding:12px 20px;
+    border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:10}
+  header h1{font-size:15px;margin:0;font-weight:600;letter-spacing:.02em}
+  .badge{font-size:11px;color:var(--dim);font-family:var(--mono)}
+  nav{display:flex;gap:4px;margin-left:auto}
+  nav button{background:none;border:none;color:var(--dim);padding:6px 12px}
+  nav button.on{color:#fff;background:var(--panel2);border-radius:6px}
+
+  main{padding:20px;max-width:1400px;margin:0 auto}
+  .view{display:none}
+  .view.on{display:block}
+
+  .grid{display:grid;gap:14px}
+  .g4{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+  .g2{grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}
+
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
+  .card h2{font-size:12px;margin:0 0 12px;color:var(--dim);font-weight:600;
+    text-transform:uppercase;letter-spacing:.06em}
+  .big{font-size:30px;font-weight:600;font-family:var(--mono);line-height:1.1}
+  .unit{font-size:13px;color:var(--dim);font-weight:400;margin-left:3px}
+  .sub{font-size:12px;color:var(--dim);margin-top:6px;font-family:var(--mono)}
+
+  /* 进度条 */
+  .bar{height:6px;background:#0b0f14;border-radius:3px;overflow:hidden;margin-top:10px}
+  .bar>i{display:block;height:100%;background:var(--acc);border-radius:3px;transition:width .4s}
+  .bar>i.warn{background:var(--warn)}
+  .bar>i.err{background:var(--err)}
+
+  /* 表格 */
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{text-align:left;font-size:11px;color:var(--dim);font-weight:600;
+    text-transform:uppercase;letter-spacing:.05em;padding:6px 8px;
+    border-bottom:1px solid var(--line);white-space:nowrap}
+  td{padding:7px 8px;border-bottom:1px solid #1e2630;font-family:var(--mono);font-size:12px}
+  tr:hover td{background:#1a212b}
+  td.num{text-align:right}
+  .scroll{max-height:460px;overflow:auto}
+
+  .tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:10px;
+    font-family:var(--mono)}
+  .tag.on{background:#12351d;color:var(--ok)}
+  .tag.off{background:#262b33;color:var(--dim)}
+  .tag.warn{background:#3a2d0a;color:var(--warn)}
+
+  .row{display:flex;align-items:center;gap:8px}
+  .spread{display:flex;align-items:center;justify-content:space-between;gap:12px}
+
+  #toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(80px);
+    background:var(--panel2);border:1px solid var(--line);border-radius:8px;
+    padding:11px 20px;font-size:13px;opacity:0;transition:.25s;z-index:100;
+    max-width:80vw;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  #toast.err{border-color:var(--err);color:#ffb4b0}
+
+  pre{background:#0b0f14;border:1px solid var(--line);border-radius:8px;
+    padding:12px;overflow:auto;font-size:12px;font-family:var(--mono);
+    max-height:420px;margin:0;white-space:pre-wrap;word-break:break-all}
+  .dim{color:var(--dim)}
+  .mono{font-family:var(--mono)}
+  .netitem{display:flex;justify-content:space-between;padding:6px 0;
+    border-bottom:1px solid #1e2630;font-family:var(--mono);font-size:12px}
+  .netitem:last-child{border:none}
+</style>
+</head>
+<body>
+
+<!-- ============ 登录 ============ -->
+<div id="login">
+  <form class="login-box" onsubmit="doLogin(event)">
+    <h1>BingPi-M2 面板</h1>
+    <p>Allwinner R528 · Tina Linux</p>
+    <input id="luser" placeholder="用户名" value="admin" autocomplete="username">
+    <input id="lpass" type="password" placeholder="密码" autocomplete="current-password">
+    <button class="primary" type="submit">登录</button>
+  </form>
+</div>
+
+<!-- ============ 主界面 ============ -->
+<div id="app">
+<header>
+  <h1>BingPi-M2</h1>
+  <span class="badge" id="hdr-info"></span>
+  <nav>
+    <button class="on" data-v="dash">概览</button>
+    <button data-v="svc">服务</button>
+    <button data-v="wifi">WiFi</button>
+    <button data-v="logs">日志</button>
+    <button data-v="files">文件</button>
+    <button id="logout">退出</button>
+  </nav>
+</header>
+
+<main>
+  <!-- 概览 -->
+  <section class="view on" id="v-dash">
+    <div class="grid g4" style="margin-bottom:14px">
+      <div class="card">
+        <h2>CPU</h2>
+        <div class="big"><span id="cpu">–</span><span class="unit">%</span></div>
+        <div class="bar"><i id="cpu-bar" style="width:0"></i></div>
+        <div class="sub" id="cpu-sub">–</div>
+      </div>
+      <div class="card">
+        <h2>内存</h2>
+        <div class="big"><span id="mem">–</span><span class="unit">%</span></div>
+        <div class="bar"><i id="mem-bar" style="width:0"></i></div>
+        <div class="sub" id="mem-sub">–</div>
+      </div>
+      <div class="card">
+        <h2>负载 / 运行时间</h2>
+        <div class="big" id="load" style="font-size:22px">–</div>
+        <div class="sub" id="uptime">–</div>
+        <div class="sub" id="systime">–</div>
+      </div>
+      <div class="card">
+        <h2>进程</h2>
+        <div class="big" id="proccount">–</div>
+        <div class="sub" id="running">–</div>
+      </div>
+    </div>
+
+    <div class="grid g2">
+      <div class="card">
+        <h2>网络接口</h2>
+        <div id="netlist"><span class="dim">加载中…</span></div>
+      </div>
+      <div class="card">
+        <h2>存储</h2>
+        <div id="disklist"><span class="dim">加载中…</span></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <h2>进程列表（按 CPU 排序）</h2>
+      <div class="scroll">
+        <table>
+          <thead><tr>
+            <th>PID</th><th>名称</th><th>状态</th>
+            <th style="text-align:right">CPU%</th>
+            <th style="text-align:right">内存</th>
+            <th style="text-align:right">线程</th>
+          </tr></thead>
+          <tbody id="proctable"><tr><td colspan="6" class="dim">加载中…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 服务 -->
+  <section class="view" id="v-svc">
+    <div class="card">
+      <div class="spread" style="margin-bottom:14px">
+        <h2 style="margin:0">服务管理（/etc/init.d）</h2>
+        <button onclick="loadServices()">刷新</button>
+      </div>
+      <div class="scroll">
+        <table>
+          <thead><tr>
+            <th>名称</th><th>运行</th><th>开机自启</th><th>操作</th>
+          </tr></thead>
+          <tbody id="svctable"><tr><td colspan="4" class="dim">加载中…</td></tr></tbody>
+        </table>
+      </div>
+      <p class="dim" style="font-size:12px;margin:12px 0 0">
+        注意：这块板子没有 systemd，服务由 busybox init 的 rcS 脚本启动。
+        “开机自启”对应 /etc/init.d/S??&lt;名称&gt; 是否存在。
+      </p>
+    </div>
+  </section>
+
+  <!-- WiFi -->
+  <section class="view" id="v-wifi">
+    <div class="grid g2">
+      <div class="card">
+        <h2>当前连接</h2>
+        <div id="wifi-now"><span class="dim">加载中…</span></div>
+      </div>
+      <div class="card">
+        <h2>连接新网络</h2>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <input id="w-ssid" placeholder="SSID">
+          <input id="w-psk" type="password" placeholder="密码（WPA2）">
+          <button class="primary" onclick="wifiConnect()">连接</button>
+        </div>
+        <p class="dim" style="font-size:12px;margin:12px 0 0">
+          使用 wpa_supplicant（wext 驱动）。RTL8188EU 只支持 2.4G。
+        </p>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <div class="spread" style="margin-bottom:14px">
+        <h2 style="margin:0">可用网络</h2>
+        <button onclick="wifiScan(this)">扫描</button>
+      </div>
+      <div class="scroll">
+        <table>
+          <thead><tr>
+            <th>SSID</th><th>信号</th><th>加密</th><th>BSSID</th><th>频道</th><th>操作</th>
+          </tr></thead>
+          <tbody id="scantable"><tr><td colspan="6" class="dim">点“扫描”开始</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 日志 -->
+  <section class="view" id="v-logs">
+    <div class="card">
+      <div class="spread" style="margin-bottom:14px">
+        <h2 style="margin:0">日志</h2>
+        <div class="row">
+          <select id="logsrc" onchange="loadLogs()"
+            style="background:#0b0f14;color:var(--fg);border:1px solid var(--line);
+            padding:6px 10px;border-radius:6px;font-size:13px">
+            <option value="kernel">内核 (dmesg)</option>
+            <option value="event">面板事件</option>
+          </select>
+          <button onclick="loadLogs()">刷新</button>
+        </div>
+      </div>
+      <pre id="logbox">加载中…</pre>
+    </div>
+  </section>
+
+  <!-- 文件 -->
+  <section class="view" id="v-files">
+    <div class="card">
+      <div class="spread" style="margin-bottom:14px">
+        <h2 style="margin:0">目录浏览</h2>
+        <div class="row">
+          <input id="fpath" value="/etc" style="width:260px">
+          <button onclick="loadFiles(document.getElementById('fpath').value)">打开</button>
+        </div>
+      </div>
+      <div class="row" style="margin-bottom:12px;flex-wrap:wrap">
+        <button onclick="loadFiles('/etc')">/etc</button>
+        <button onclick="loadFiles('/mnt')">/mnt</button>
+        <button onclick="loadFiles('/tmp')">/tmp</button>
+        <button onclick="loadFiles('/overlay')">/overlay</button>
+        <button onclick="loadFiles('/www')">/www</button>
+      </div>
+      <div class="scroll">
+        <table>
+          <thead><tr>
+            <th>名称</th><th style="text-align:right">大小</th><th>权限</th><th>修改时间</th>
+          </tr></thead>
+          <tbody id="filetable"><tr><td colspan="4" class="dim">–</td></tr></tbody>
+        </table>
+      </div>
+      <p class="dim" style="font-size:12px;margin:12px 0 0">
+        只读浏览。这块板子的根文件系统是唯一的系统盘，写坏需要重新烧录，所以面板不提供文件写入。
+      </p>
+    </div>
+  </section>
+</main>
+</div>
+
+<div id="toast"></div>
+
+<script>
+"use strict";
+
+var $ = function(id){ return document.getElementById(id); };
+var timer = null;
+
+function toast(msg, isErr){
+  var t = $('toast');
+  t.textContent = msg;
+  t.className = 'show' + (isErr ? ' err' : '');
+  clearTimeout(t._h);
+  t._h = setTimeout(function(){ t.className = ''; }, 3200);
+}
+
+function api(path, opts){
+  opts = opts || {};
+  opts.credentials = 'same-origin';
+  opts.headers = opts.headers || {};
+  if (opts.body) opts.headers['Content-Type'] = 'application/json';
+  return fetch(path, opts).then(function(r){
+    if (r.status === 401){
+      showLogin();
+      throw new Error('未登录');
+    }
+    return r.json();
+  });
+}
+
+function post(path, data){
+  return api(path, {method:'POST', body: JSON.stringify(data)});
+}
+
+/* ---------- 登录 ---------- */
+function doLogin(e){
+  e.preventDefault();
+  post('/api/login', {
+    user: $('luser').value,
+    pass: $('lpass').value
+  }).then(function(r){
+    if (r.ok) { startApp(); }
+    else { toast(r.error || '登录失败', true); }
+  }).catch(function(err){ toast(err.message, true); });
+}
+
+function showLogin(){
+  $('login').style.display = 'flex';
+  $('app').style.display = 'none';
+  if (timer) { clearInterval(timer); timer = null; }
+}
+
+function startApp(){
+  $('login').style.display = 'none';
+  $('app').style.display = 'block';
+  api('/api/system').then(function(r){
+    if (!r.ok) return;
+    var i = r.info;
+    $('hdr-info').textContent = (i.hostname||'') + ' · ' + (i.cores||0) + '核 · ' +
+      (i.kernel||'').replace('Linux version ','');
+  });
+  loadDash();
+  if (timer) clearInterval(timer);
+  timer = setInterval(loadDash, 3000);
+}
+
+$('logout').onclick = function(){
+  api('/api/logout', {method:'POST'}).then(showLogin).catch(showLogin);
+};
+
+/* ---------- 导航 ---------- */
+var navBtns = document.querySelectorAll('nav button[data-v]');
+for (var i = 0; i < navBtns.length; i++){
+  navBtns[i].onclick = function(){
+    var v = this.getAttribute('data-v');
+    for (var j = 0; j < navBtns.length; j++)
+      navBtns[j].className = navBtns[j] === this ? 'on' : '';
+    var views = document.querySelectorAll('.view');
+    for (var k = 0; k < views.length; k++)
+      views[k].className = 'view' + (views[k].id === 'v-'+v ? ' on' : '');
+
+    if (v === 'svc') loadServices();
+    if (v === 'wifi') loadWifi();
+    if (v === 'logs') loadLogs();
+    if (v === 'files') loadFiles($('fpath').value);
+  };
+}
+
+/* ---------- 工具 ---------- */
+function fmtBytes(b){
+  if (!b) return '0 B';
+  var u = ['B','K','M','G','T'], i = 0, v = b;
+  while (v >= 1024 && i < u.length-1){ v /= 1024; i++; }
+  return (i === 0 ? v : v.toFixed(1)) + ' ' + u[i] + (i ? 'B' : '');
+}
+function fmtRate(bps){
+  if (bps < 1024) return bps.toFixed(0) + ' B/s';
+  if (bps < 1024*1024) return (bps/1024).toFixed(1) + ' KB/s';
+  return (bps/1048576).toFixed(2) + ' MB/s';
+}
+function barCls(p){
+  return p >= 90 ? 'err' : (p >= 70 ? 'warn' : '');
+}
+function esc(s){
+  return String(s == null ? '' : s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+/* ---------- 概览 ---------- */
+function loadDash(){
+  api('/api/metrics?procs=60').then(function(r){
+    if (!r.ok) return;
+
+    // CPU
+    var c = r.cpu_pct || 0;
+    $('cpu').textContent = c.toFixed(1);
+    var cb = $('cpu-bar');
+    cb.style.width = Math.min(c,100) + '%';
+    cb.className = barCls(c);
+    var cores = (r.cores||[]).map(function(x){ return x.toFixed(0); }).join(' / ');
+    $('cpu-sub').textContent = cores ? ('各核: ' + cores + '%') : '–';
+
+    // 内存
+    var m = r.mem || {};
+    $('mem').textContent = (m.used_pct||0).toFixed(1);
+    var mb = $('mem-bar');
+    mb.style.width = Math.min(m.used_pct||0,100) + '%';
+    mb.className = barCls(m.used_pct||0);
+    $('mem-sub').textContent = fmtBytes(m.used) + ' / ' + fmtBytes(m.total) +
+      '（可用 ' + fmtBytes(m.available) + '）';
+
+    // 负载
+    var l = r.load || {};
+    $('load').textContent = (l.L1||0).toFixed(2) + '  ' +
+      (l.L5||0).toFixed(2) + '  ' + (l.L15||0).toFixed(2);
+    $('uptime').textContent = '运行 ' + fmtUptime(r.uptime||0);
+    $('systime').textContent = r.time || '';
+
+    // 进程
+    $('proccount').textContent = (r.procs||[]).length;
+    $('running').textContent = (l.Running||0) + ' 运行 / ' + (l.Total||0) + ' 总';
+
+    // 网络
+    var nh = '';
+    (r.net||[]).forEach(function(n){
+      if (n.name === 'lo') return;
+      nh += '<div class="netitem"><span>' + esc(n.name) + '</span>' +
+        '<span class="dim">↓' + fmtRate(n.rx_rate||0) + ' ↑' + fmtRate(n.tx_rate||0) + '</span></div>';
+    });
+    $('netlist').innerHTML = nh || '<span class="dim">无接口</span>';
+
+    // 存储
+    var dh = '';
+    (r.disks||[]).forEach(function(d){
+      dh += '<div style="margin-bottom:12px">' +
+        '<div class="netitem" style="border:none;padding-bottom:2px">' +
+          '<span>' + esc(d.mount) + ' <span class="dim">' + esc(d.fs) + '</span></span>' +
+          '<span class="dim">' + fmtBytes(d.used) + ' / ' + fmtBytes(d.total) + '</span></div>' +
+        '<div class="bar"><i class="' + barCls(d.used_pct) + '" style="width:' +
+          Math.min(d.used_pct,100) + '%"></i></div></div>';
+    });
+    $('disklist').innerHTML = dh || '<span class="dim">无挂载</span>';
+
+    // 进程表
+    var ph = '';
+    (r.procs||[]).slice(0,40).forEach(function(p){
+      ph += '<tr><td>' + p.pid + '</td><td>' + esc(p.name) + '</td>' +
+        '<td class="dim">' + esc(p.state) + '</td>' +
+        '<td class="num">' + (p.cpu_pct||0).toFixed(1) + '</td>' +
+        '<td class="num">' + fmtBytes(p.rss) + '</td>' +
+        '<td class="num dim">' + (p.threads||0) + '</td></tr>';
+    });
+    $('proctable').innerHTML = ph || '<tr><td colspan="6" class="dim">无</td></tr>';
+  }).catch(function(){});
+}
+
+function fmtUptime(s){
+  s = Math.floor(s);
+  var d = Math.floor(s/86400); s %= 86400;
+  var h = Math.floor(s/3600); s %= 3600;
+  var m = Math.floor(s/60);
+  if (d) return d + '天 ' + h + '小时';
+  if (h) return h + '小时 ' + m + '分';
+  return m + '分钟';
+}
+
+/* ---------- 服务 ---------- */
+function loadServices(){
+  api('/api/services').then(function(r){
+    if (!r.ok) return;
+    var h = '';
+    (r.list||[]).forEach(function(s){
+      var runTag = s.running
+        ? '<span class="tag on">运行</span>'
+        : (s.note && s.note.indexOf('一次性') >= 0
+            ? '<span class="tag off" title="' + esc(s.note) + '">一次性</span>'
+            : '<span class="tag off">停止</span>');
+      h += '<tr><td>' + esc(s.name) + '</td>' +
+        '<td>' + runTag + '</td>' +
+        '<td>' + (s.enabled
+          ? '<span class="tag on">自启</span>'
+          : '<span class="tag off">不自启</span>') + '</td>' +
+        '<td><div class="row">' +
+          '<button onclick="svcAct(\'' + esc(s.name) + '\',\'start\')">启动</button>' +
+          '<button onclick="svcAct(\'' + esc(s.name) + '\',\'stop\')">停止</button>' +
+          '<button onclick="svcAct(\'' + esc(s.name) + '\',\'restart\')">重启</button>' +
+          (s.enabled
+            ? '<button class="danger" onclick="svcAct(\'' + esc(s.name) + '\',\'disable\')">取消自启</button>'
+            : '<button onclick="svcAct(\'' + esc(s.name) + '\',\'enable\')">设为自启</button>') +
+        '</div></td></tr>';
+    });
+    $('svctable').innerHTML = h || '<tr><td colspan="4" class="dim">无服务</td></tr>';
+  });
+}
+
+function svcAct(name, action){
+  post('/api/services/action', {name:name, action:action}).then(function(r){
+    toast(r.message || (r.ok ? '完成' : '失败'), !r.ok);
+    setTimeout(loadServices, 600);
+  }).catch(function(e){ toast(e.message, true); });
+}
+
+/* ---------- WiFi ---------- */
+function loadWifi(){
+  api('/api/wifi/status').then(function(r){
+    if (!r.ok) return;
+    var s = r.status || {};
+    if (!s.available){
+      $('wifi-now').innerHTML = '<span class="dim">未检测到 wlan0</span>';
+      return;
+    }
+    var connected = s.state === 'COMPLETED';
+    $('wifi-now').innerHTML =
+      '<div class="spread" style="margin-bottom:14px">' +
+        '<div><div class="big" style="font-size:22px">' + esc(s.ssid || '未连接') + '</div>' +
+        '<div class="sub">' + esc(s.bssid||'') + '</div></div>' +
+        '<span class="tag ' + (connected?'on':'warn') + '">' +
+          esc(s.state||'?') + '</span></div>' +
+      '<table>' +
+        row('IP 地址', s.ip || '–') +
+        row('MAC', s.mac || '–') +
+        row('加密', s.key_mgmt || '–') +
+        row('信号', s.signal || '–') +
+        row('速率', s.bitrate || '–') +
+        row('频道', s.channel || '–') +
+      '</table>';
+  });
+}
+
+function row(k, v){
+  return '<tr><td class="dim" style="width:100px">' + esc(k) +
+    '</td><td>' + esc(v) + '</td></tr>';
+}
+
+function wifiScan(btn){
+  btn.disabled = true;
+  btn.textContent = '扫描中…';
+  api('/api/wifi/scan').then(function(r){
+    btn.disabled = false;
+    btn.textContent = '扫描';
+    if (!r.ok){ toast(r.error||'扫描失败', true); return; }
+    var h = '';
+    (r.list||[]).forEach(function(a){
+      h += '<tr><td>' + esc(a.ssid || '(隐藏)') + '</td>' +
+        '<td>' + esc(a.signal) + '</td>' +
+        '<td>' + esc(a.security) + '</td>' +
+        '<td class="dim">' + esc(a.bssid) + '</td>' +
+        '<td class="dim">' + esc(a.freq) + '</td>' +
+        '<td><button onclick="pick(\'' + esc(a.ssid).replace(/'/g,'') + '\')">填入</button></td></tr>';
+    });
+    $('scantable').innerHTML = h || '<tr><td colspan="6" class="dim">没扫到</td></tr>';
+    toast('扫到 ' + (r.list||[]).length + ' 个网络');
+  }).catch(function(e){
+    btn.disabled = false;
+    btn.textContent = '扫描';
+    toast(e.message, true);
+  });
+}
+
+function pick(ssid){
+  $('w-ssid').value = ssid;
+  $('w-psk').focus();
+}
+
+function wifiConnect(){
+  var ssid = $('w-ssid').value.trim();
+  var psk = $('w-psk').value;
+  if (!ssid){ toast('请填 SSID', true); return; }
+  toast('正在连接 ' + ssid + '…');
+  post('/api/wifi/connect', {ssid:ssid, psk:psk, action:'connect'}).then(function(r){
+    toast(r.message || (r.ok?'完成':'失败'), !r.ok);
+    $('w-psk').value = '';
+    setTimeout(loadWifi, 1500);
+  }).catch(function(e){ toast(e.message, true); });
+}
+
+/* ---------- 日志 ---------- */
+function loadLogs(){
+  var src = $('logsrc').value;
+  api('/api/logs?src=' + src + '&n=300').then(function(r){
+    if (!r.ok) return;
+    var h = '';
+    (r.lines||[]).forEach(function(l){
+      var cls = l.level === 'err' ? 'color:var(--err)'
+              : l.level === 'warn' ? 'color:var(--warn)' : '';
+      h += '<span style="' + cls + '">' + esc(l.text) + '</span>\n';
+    });
+    $('logbox').innerHTML = h || '<span class="dim">（空）</span>';
+  });
+}
+
+/* ---------- 文件 ---------- */
+function loadFiles(path){
+  api('/api/files?path=' + encodeURIComponent(path)).then(function(r){
+    if (!r.ok){ toast(r.error||'读取失败', true); return; }
+    $('fpath').value = r.path;
+    var h = '';
+    // 根目录不可访问（白名单机制），所以只有非白名单顶层才显示“上级”
+    var parent = r.path.replace(/\/[^\/]+$/, '');
+    var inWhitelist = ['/etc', '/mnt', '/tmp', '/overlay', '/www'];
+    var canGoUp = parent && inWhitelist.indexOf(parent) >= 0;
+    if (canGoUp)
+      h += '<tr><td colspan="4"><a href="#" onclick="loadFiles(\'' +
+        esc(parent) + '\');return false">.. 上级</a></td></tr>';
+    (r.entries||[]).forEach(function(e){
+      var nm = e.is_dir
+        ? '<a href="#" onclick="loadFiles(\'' +
+            esc((r.path==='/'?'':r.path) + '/' + e.name) + '\');return false">' +
+            esc(e.name) + '/</a>'
+        : esc(e.name);
+      h += '<tr><td>' + nm + '</td>' +
+        '<td class="num dim">' + (e.is_dir ? '–' : fmtBytes(e.size)) + '</td>' +
+        '<td class="dim">' + esc(e.mode) + '</td>' +
+        '<td class="dim">' + esc(e.mtime) + '</td></tr>';
+    });
+    $('filetable').innerHTML = h || '<tr><td colspan="4" class="dim">空目录</td></tr>';
+  });
+}
+
+/* ---------- 启动 ------------- */
+// 先探一下是否已登录
+api('/api/system').then(function(r){
+  if (r && r.ok) startApp();
+}).catch(function(){});
+</script>
+</body>
+</html>

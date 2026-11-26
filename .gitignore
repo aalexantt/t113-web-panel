@@ -1,0 +1,20 @@
+# 编译产物
+build/
+release/
+*.o
+*.d
+
+# 工具链
+toolchain/
+
+# 临时与调试文件
+*.log
+*.png
+*.raw
+*~
+*.swp
+
+# 编辑器
+.vscode/
+.idea/
+.DS_Store

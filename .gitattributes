@@ -1,0 +1,3 @@
+# 全部强制 LF：Makefile / *.sh / 启动脚本要在 Linux（Tina Linux / WSL）上执行，
+# CRLF 会导致 /bin/sh 报 "$'\r': command not found"。
+* text=auto eol=lf
